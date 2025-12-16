@@ -349,9 +349,54 @@ void ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Free(IEcoMemoryAllocator1Ptr
  *
  */
 void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Realloc(/* in */ IEcoMemoryAllocator1Ptr_t me, /* in */ voidptr_t pv, /* in */ uint32_t size) {
-    /*CEcoMemoryManager1Lab_623E1838* pCMe = (CEcoMemoryManager1Lab_623E1838*)((uint64_t)me - sizeof(voidptr_t));*/
+    CEcoMemoryManager1Lab_623E1838* pCMe = (CEcoMemoryManager1Lab_623E1838*)((uint64_t)me - sizeof(voidptr_t));
 
-    return 0;
+    if (me == 0) {
+        return 0;
+    }
+
+    if (pv == 0) {
+        return CEcoMemoryAllocator1Lab_623E1838_Alloc(me, size);
+    }
+
+    if (size == 0) {
+        CEcoMemoryAllocator1Lab_623E1838_Free(me, pv);
+        return 0;
+    }
+
+    if (pCMe->bt_initialized == 0) {
+        bt_init(pCMe);
+    }
+
+    bt_tag_t* pBlock = (bt_tag_t*)((uint8_t*)pv - TAG_SIZE);
+    uint32_t oldDataSize = 0;
+
+    if (pBlock->size > (TAG_SIZE + TAG_SIZE)) {
+        oldDataSize = pBlock->size - TAG_SIZE - TAG_SIZE;
+    }
+
+    if (oldDataSize >= size) {
+        return pv;
+    }
+
+    void* pNew = bt_alloc(pCMe, size);
+    if (pNew == 0) {
+        return 0;
+    }
+
+    {
+        uint8_t* d = (uint8_t*)pNew;
+        uint8_t* s = (uint8_t*)pv;
+        uint32_t n = oldDataSize;
+        uint32_t i = 0;
+
+        for (i = 0; i < n; ++i) {
+            d[i] = s[i];
+        }
+    }
+
+    bt_free(pCMe, pv);
+    return pNew;
 }
 
 /*
@@ -368,9 +413,32 @@ void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Realloc(/* in */ IEcoMemory
 void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Copy(/* in */ IEcoMemoryAllocator1Ptr_t me, /* in */ voidptr_t pvDst, /* in */ voidptr_t pvSrc, /* in */ uint32_t size) {
     /*CEcoMemoryManager1Lab_623E1838* pCMe = (CEcoMemoryManager1Lab_623E1838*)((uint64_t)me - sizeof(voidptr_t));*/
 
-    return 0;
-}
+    if (pvDst == 0 || pvSrc == 0) {
+        return 0;
+    }
 
+    if (size == 0 || pvDst == pvSrc) {
+        return pvDst;
+    }
+
+    {
+        uint8_t* d = (uint8_t*)pvDst;
+        uint8_t* s = (uint8_t*)pvSrc;
+        uint32_t i = 0;
+
+        if (d < s || d >= (s + size)) {
+            for (i = 0; i < size; ++i) {
+                d[i] = s[i];
+            }
+        } else {
+            for (i = size; i > 0; --i) {
+                d[i - 1] = s[i - 1];
+            }
+        }
+    }
+
+    return pvDst;
+}
 /*
  *
  * <сводка>
@@ -385,7 +453,25 @@ void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Copy(/* in */ IEcoMemoryAll
 void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Fill(/* in */ IEcoMemoryAllocator1Ptr_t me, /* in */ voidptr_t pvDst, /* in */ char_t Fill, /* in */ uint32_t size) {
     /*CEcoMemoryManager1Lab_623E1838* pCMe = (CEcoMemoryManager1Lab_623E1838*)((uint64_t)me - sizeof(voidptr_t));*/
 
-    return 0;
+    if (pvDst == 0) {
+        return 0;
+    }
+
+    if (size == 0) {
+        return pvDst;
+    }
+
+    {
+        uint8_t* d = (uint8_t*)pvDst;
+        uint8_t v = (uint8_t)Fill;
+        uint32_t i = 0;
+
+        for (i = 0; i < size; ++i) {
+            d[i] = v;
+        }
+    }
+
+    return pvDst;
 }
 
 /*
@@ -401,6 +487,26 @@ void* ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Fill(/* in */ IEcoMemoryAll
  */
 int16_t ECOCALLMETHOD CEcoMemoryAllocator1Lab_623E1838_Compare(/* in */ IEcoMemoryAllocator1Ptr_t me, /* in */ voidptr_t pv1, /* in */ voidptr_t pv2, /* in */ uint32_t size) {
     /*CEcoMemoryManager1Lab_623E1838* pCMe = (CEcoMemoryManager1Lab_623E1838*)((uint64_t)me - sizeof(voidptr_t));*/
+
+    if (size == 0) {
+        return 0;
+    }
+
+    if (pv1 == 0 || pv2 == 0) {
+        return -1;
+    }
+
+    {
+        const uint8_t* a = (const uint8_t*)pv1;
+        const uint8_t* b = (const uint8_t*)pv2;
+        uint32_t i = 0;
+
+        for (i = 0; i < size; ++i) {
+            if (a[i] != b[i]) {
+                return (a[i] < b[i]) ? (int16_t)-1 : (int16_t)1;
+            }
+        }
+    }
 
     return 0;
 }
